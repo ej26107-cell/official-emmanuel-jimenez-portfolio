@@ -98,36 +98,27 @@
     var path = v.poster || 'images/posters/<name>.webp';
     return '<span class="vmiss" aria-hidden="true"><span class="mono">Thumbnail needed</span><b>' + esc(v.title) + '</b><span class="mono vpath">' + esc(path) + '</span></span>';
   }
-  /* ---------- reusable media card: poster → hover preview → modal player ---------- */
   function videoCard(v, idx) {
     var p = v.project && byId[v.project];
+    var inPage = v.type === 'yt' || v.type === 'vimeo' || v.type === 'mp4';
     var ext = extUrl(v);
-    var modal = v.type === 'mp4' || ((v.type === 'yt' || v.type === 'vimeo' || v.type === 'ig') && !LOCAL);
-    var layers = '', cls = 'vthumb ' + v.ratio;
-    if (v.type === 'ig') {
-      cls += ' igcard-live';
-      if (v.poster) layers += '<img src="' + esc(v.poster) + '" alt="' + esc(v.title + ' — video cover') + '" loading="lazy" decoding="async" onload="this.parentNode.classList.add(\'hasposter\')" onerror="mediaMissing(this)">';
-      layers += LOCAL ? backdrop(v, p)
-        : '<span class="igcover" aria-hidden="true"><iframe src="' + esc(embedUrl(v)) + '" title="' + esc(v.title) + ' — Instagram preview" tabindex="-1" loading="lazy" scrolling="no"></iframe></span>';
-    } else if (v.poster || v.type === 'yt') {
-      if (v.poster && v.type !== 'yt') cls += ' nothumb';
-      layers += posterHTML(v);
-    } else layers += backdrop(v, p);
-    if (v.preview) layers += '<video class="vprev" src="' + esc(v.preview) + '" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>';
-    var hov = (v.type === 'yt' || v.type === 'vimeo') && !v.preview ? ' data-hover="' + idx + '"' : '';
-    var hit = modal
-      ? '<button class="vhit" type="button" data-video="' + idx + '" aria-label="Play ' + esc(v.title) + ' (' + platform[v.type] + ')"></button>'
-      : '<a class="vhit" href="' + esc(ext) + '" target="_blank" rel="noopener" aria-label="Watch ' + esc(v.title) + ' on ' + platform[v.type] + ' (opens in a new tab)"></a>';
-    return '<div class="vcard" data-cat="' + esc(v.cat) + '" data-r><div class="' + cls + '"' + hov + '>' + layers +
-      '<span class="vplat mono" aria-hidden="true">' + platform[v.type] + '</span>' +
-      '<span class="vplay" aria-hidden="true">' + (modal ? '▶' : '↗') + '</span>' + hit + '</div>' + vmeta(v, p) + '</div>';
+    var cls = 'vthumb ' + v.ratio + (v.type === 'yt' && !v.poster ? '' : ' nothumb');
+    var thumb = posterHTML(v);
+    if (v.preview) thumb += '<video src="' + esc(v.preview) + '" muted loop playsinline preload="none" aria-hidden="true"></video>';
+    if (v.type === 'ig' && !LOCAL) {
+      // no thumbnail file yet → show the real post via Instagram's player, scaled into the 9:16 card
+      return '<div class="vcard" data-cat="' + esc(v.cat) + '" data-r><div class="vthumb ' + v.ratio + ' igcard-live">' +
+        (v.poster ? '<img src="' + esc(v.poster) + '" alt="' + esc(v.title) + '" loading="lazy" onload="this.parentNode.classList.add(\'hasposter\')" onerror="this.remove()">' : '') +
+        '<span class="igcover igscale"><iframe src="' + esc(embedUrl(v)) + '" title="' + esc(v.title) + ' — Instagram" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen scrolling="no"></iframe></span>' +
+        '<a class="vplay" href="' + esc(ext) + '" target="_blank" rel="noopener" aria-label="Watch ' + esc(v.title) + ' on Instagram (opens in a new tab)">↗</a></div>' +
+        vmeta(v, p) + '</div>';
+    }
+    var btn = '<span class="vplay" aria-hidden="true">' + (inPage ? '▶' : '↗') + '</span>';
+    var open = inPage
+      ? '<button class="' + cls + '" type="button" data-video="' + idx + '" aria-label="Play ' + esc(v.title) + '">' + thumb + btn + '</button>'
+      : '<a class="' + cls + '" href="' + esc(ext) + '" target="_blank" rel="noopener" aria-label="Watch ' + esc(v.title) + ' on ' + platform[v.type] + ' (opens in a new tab)">' + thumb + btn + '</a>';
+    return '<div class="vcard" data-cat="' + esc(v.cat) + '" data-r>' + open + vmeta(v, p) + '</div>';
   }
-  function backdrop(v, p) {
-    var src = p && p.thumb && p.thumb.indexOf('yt:') !== 0 ? p.thumb : '';
-    return '<span class="vback">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '') +
-      '<b>' + esc(v.title) + '</b></span>';
-  }
-  window.mediaMissing = function (img) { if (/^(localhost|127\.)/.test(location.hostname) || LOCAL) console.warn('[media] missing file:', img.getAttribute('src')); img.remove(); };
   function vmeta(v, p) {
     return '<div class="vmeta"><p class="mono">' + esc(v.org || (p ? p.name : '')) + ' · ' + esc(catName[v.cat] || '') + ' · ' + (v.ratio === 'v' ? '9:16' : '16:9') + '</p>' +
       '<h3>' + esc(v.title) + '</h3>' + (v.roles ? '<p class="mono roles">' + esc(v.roles) + '</p>' : '') +
@@ -276,52 +267,16 @@
     $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
   }
 
-  /* ---------- previews: one plays at a time ---------- */
-  var active = null;
-  function stopActive() { if (active) { active(); active = null; } }
-  function startMp4(v, host) {
-    stopActive(); var p = v.play(); if (p && p.catch) p.catch(function () {});
-    host.classList.add('playing'); active = function () { v.pause(); host.classList.remove('playing'); };
-  }
-  function startEmbed(host, vid) {
-    stopActive();
-    var src = vid.type === 'yt'
-      ? 'https://www.youtube-nocookie.com/embed/' + vid.id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + vid.id + '&modestbranding=1&playsinline=1&rel=0' + (vid.start ? '&start=' + vid.start : '')
-      : 'https://player.vimeo.com/video/' + vid.id + '?background=1&muted=1&autoplay=1&loop=1';
-    var f = document.createElement('iframe');
-    f.className = 'vlive'; f.src = src; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.allow = 'autoplay; encrypted-media';
-    f.onload = function () { setTimeout(function () { host.classList.add('playing'); }, 450); };
-    host.appendChild(f);
-    active = function () { host.classList.remove('playing'); setTimeout(function () { f.remove(); }, 400); };
-  }
+  /* ---------- hover previews (mp4 only) ---------- */
   function initPreviews(root) {
-    if (RM) return;
-    var vids = $$('.pthumb video, .vthumb video', root);
-    vids.forEach(function (v) { v.addEventListener('error', function () { v.remove(); }); });
-    if (FINE) {
-      vids.forEach(function (v) {
-        var host = v.parentNode, card = host.closest('.pcard, .vcard') || host;
-        card.addEventListener('mouseenter', function () { startMp4(v, host); });
-        card.addEventListener('mouseleave', function () { if (host.classList.contains('playing')) stopActive(); });
-      });
-      if (!LOCAL) $$('[data-hover]', root).forEach(function (host) {
-        var t = null, vid = S.videos[Number(host.dataset.hover)];
-        host.addEventListener('mouseenter', function () { t = setTimeout(function () { startEmbed(host, vid); }, 350); });
-        host.addEventListener('mouseleave', function () { clearTimeout(t); if (host.querySelector('.vlive')) stopActive(); });
-      });
-    } else if ('IntersectionObserver' in window && vids.length) {
-      // touch: muted preview plays while the card is mostly on screen, pauses when it leaves
-      var ob = new IntersectionObserver(function (en) {
-        en.forEach(function (x) {
-          var v = x.target, host = v.parentNode;
-          if (x.intersectionRatio >= 0.6) startMp4(v, host);
-          else if (host.classList.contains('playing')) stopActive();
-        });
-      }, { threshold: [0, 0.6] });
-      vids.forEach(function (v) { ob.observe(v); });
-    }
+    if (!FINE || RM) return;
+    $$('.pthumb video, .vthumb video', root).forEach(function (v) {
+      var host = v.parentNode, card = host.closest('.pcard, .vcard') || host;
+      v.addEventListener('error', function () { v.remove(); });
+      card.addEventListener('mouseenter', function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); host.classList.add('playing'); });
+      card.addEventListener('mouseleave', function () { v.pause(); host.classList.remove('playing'); });
+    });
   }
-  document.addEventListener('click', function (e) { if (e.target.closest('[data-video]')) stopActive(); }, true);
 
   /* ---------- reveals ---------- */
   var io = null;
@@ -344,7 +299,7 @@
       (LOCAL ? '' : '<iframe src="' + esc(embedUrl(v)) + '" title="' + esc(v.title) + ' — Instagram" loading="' + (lead ? 'eager' : 'lazy') + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen scrolling="no"></iframe>') + '</div>' +
       vmeta(v, p) + '</div>';
   }
-  function caseMedia(x, lead) { var v = x[0]; return v.type === 'ig' && lead ? igEmbed(v, lead) : videoCard(v, x[1]); } // case studies show Instagram live
+  function caseMedia(x, lead) { var v = x[0]; return v.type === 'ig' ? igEmbed(v, lead) : videoCard(v, x[1]); } // case studies show Instagram live
   function caseHTML(p) {
     var vids = S.videos.map(function (v, i) { return [v, i]; }).filter(function (x) { return x[0].project === p.id; }).sort(function (a, b) { return a[0].rank - b[0].rank || a[1] - b[1]; });
     var lead = vids[0];
