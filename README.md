@@ -1,45 +1,51 @@
-# Emmanuel Jimenez — Portfolio
+# Emmanuel Jimenez — Portfolio (static site, Vercel-ready)
 
-Static site. No build step, no dependencies, no framework — HTML, CSS and vanilla JS.
+Plain HTML + CSS + JS. **No framework, no npm, no build step.**
 
-## Contents
+## Why production showed unstyled HTML
+The GitHub repo contains the new `index.html` but **not** the folders it loads:
+`css/site.css`, `js/content.js`, `js/app.js`, `images/hero-slide-*.webp`, `images/posters/`, `files/`.
+Only the old `css/styles.css` and `js/main.js` (and loose files at the repo root) are there, so Vercel answers the CSS/JS requests with a 404 page → unstyled page, default fonts, blue links, no interactivity.
+Nothing in the code depends on your computer or the preview; every path is relative and the filename case matches.
 
-- `index.html` — the homepage (single page, all content)
-- `css/styles.css` — design tokens and every style rule
-- `js/main.js` — scroll reveals, active nav, progress bar, stat counters, case-study modals,
-  archive filtering, photo lightbox, platforms marquee, viewport-aware video loops
-- `images/` — 37 WebP assets (client logos, platform logos, project stills, photography, video posters)
-- `videos/` — 3 MP4 loops (PanaHub, NASA VSGC, Love to Run Club)
-- `favicon.svg`, `robots.txt`, `sitemap.xml`, `vercel.json`, `.gitignore`
-
-Archivo loads from Google Fonts; everything else is local. All asset paths are relative,
-so the site runs from any domain or subdirectory.
-
-## Run locally
-
-```bash
-python3 -m http.server 8000    # http://localhost:8000
+## Exact repo structure (repo root = this folder's contents)
+```
+index.html
+favicon.svg  robots.txt  sitemap.xml  vercel.json  README.md
+css/site.css
+js/content.js            ← edit your projects, videos, metrics here
+js/app.js
+files/Emmanuel-Jimenez-Resume.pdf
+files/Emmanuel-Jimenez-Cover-Letter.pdf
+images/…(57 files)
+images/posters/README.txt  (+ thumbnails you add later)
 ```
 
-## Deploy
+## Upload (pick one)
+**A. GitHub Desktop (most reliable)**
+1. Clone the repo, open its folder, delete everything inside except the hidden `.git` folder.
+2. Unzip this download and copy everything **inside** `v3/` into the repo folder.
+3. Commit "Deploy v3" → Push origin.
 
-```bash
-git init && git add . && git commit -m "Portfolio" && git branch -M main
-git remote add origin https://github.com/USERNAME/portfolio.git
-git push -u origin main
-```
+**B. GitHub website**
+1. Delete the old files: every loose file at the root (styles.css, main.js, gsap.min.js, ScrollTrigger.min.js, all .webp), plus the old `css/`, `js/`, `images/` folders.
+2. Add file → Upload files. Open the unzipped `v3` folder in File Explorer, press **Ctrl+A**, and **drag** the selection (folders included) into the browser. Do not use "choose your files" — it can't pick folders.
+3. Before committing, confirm the list shows paths like `css/site.css`, `js/app.js`, `images/posters/README.txt`, `files/…pdf`.
+4. Commit to `main`.
 
-In Vercel: **Add New → Project → Import**. Framework preset **Other**, build command empty,
-output directory empty. Deploy.
+## Vercel → Project → Settings → Build & Deployment
+- Framework Preset: **Other**
+- Root Directory: **(empty / ./)**
+- Build Command: **Override ON, leave empty**
+- Output Directory: **Override ON, `.`**
+- Install Command: **Override ON, leave empty**
+Then Deployments → Redeploy (untick "use existing build cache"). Hard-refresh the site with Ctrl+F5.
 
-## Before launch
+## Check it worked
+Open https://official-emmanuel-jimenez-portfolio.vercel.app/css/site.css — you should see CSS text, not a 404 page.
+If CSS is still missing, the site shows an orange "Deployment problem" bar naming the folder to upload.
 
-1. Swap the `Let's talk` link in `index.html` (`#final`) for a `mailto:` once you have a public address.
-2. Set your real domain in `<link rel="canonical">`, `og:url` and `sitemap.xml`.
-3. `images/og.webp` currently reuses the showreel poster — replace with a 1200×630 card if you want.
-4. Check the third-party logos in `images/` are cleared for use.
-
-## Editing
-
-Case-study copy is the `CASES` object and the archive is the `PROJECTS` array, both at the top of
-`js/main.js`. Platform logos are the `TOOLS` array. Everything else lives in `index.html`.
+## Optional media (cards already fall back to live embeds or YouTube thumbnails)
+images/posters/: vsgc-tyler-hutchison, vsgc-nasa-academy, manvel-armenian, manvel-learning-armenian, manvel-armenian-culture, manvel-language-tip, ltr-recruitment, smile-ilc-story, capcut-ai-edit, panahub-post (.webp, 9:16)
+images/: panahub-desktop.webp, panahub-mobile.webp, panahub-social.webp
+videos/: showreel-loop.mp4
